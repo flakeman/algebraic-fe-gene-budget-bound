@@ -1,0 +1,190 @@
+\documentclass{article}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+  language=,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  breaklines=true,
+  showstringspaces=false
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{Algebraic Fe Gene Budget Bound:\\A Formal Proof in Lean 4}
+\author{Vladimir Kulanov}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete formalization in Lean 4 of a combinatorial inequality arising in the analysis of algebraic Fe gene budget constraints. The main result establishes that if a certificate size $s$ is bounded above by $n \cdot d^v$, where $n$ is a parameter bounded by a cost $c$, and $c$ is bounded by a global budget $B$, then $s$ is also bounded above by $B \cdot d^v$. The proof relies on transitivity of inequalities and monotonicity of multiplication in the natural numbers. The formalization is verified with zero `sorry` statements and compiles under `lake build`, demonstrating a rigorous, machine-checkable derivation of the budget bound.
+\end{abstract}
+
+\section{Introduction \& Motivation}
+
+In computational biology and algebraic combinatorics, the concept of a \emph{gene budget} often models constraints on the size or complexity of genetic certificates or encodings. The ``Algebraic Fe Gene Budget Bound'' formalized here captures a simple yet fundamental inequality: if a certificate size $s$ is bounded by a product involving a parameter $n$, and $n$ itself is constrained by a budget $B$, then $s$ is ultimately bounded by a function of $B$ and the remaining parameters.
+
+Such bounds are critical in resource-aware algorithms, where one must guarantee that intermediate estimates do not exceed a prescribed global budget. The formalization in Lean 4 provides a machine-checked proof of this transitivity property, ensuring that no hidden assumptions or arithmetic errors compromise the reasoning. This work contributes to the growing library of verified combinatorial inequalities and serves as a template for formalizing similar budget-bound arguments.
+
+\section{Mathematical Model \& Definitions}
+
+We work entirely within the natural numbers $\mathbb{N}$, where all variables are non-negative integers. The following definitions capture the essential components of the budget model.
+
+\begin{definition}[Parameters]
+Let $n, c, B, s, d, v \in \mathbb{N}$ be given, where:
+\begin{itemize}
+    \item $n$ is an intermediate size parameter,
+    \item $c$ is a cost associated with $n$,
+    \item $B$ is the global budget,
+    \item $s$ is the certificate size,
+    \item $d$ is a base factor (e.g., alphabet size or degree),
+    \item $v$ is an exponent (e.g., dimension or length).
+\end{itemize}
+\end{definition}
+
+\begin{definition}[Hypotheses]
+The following inequalities are assumed:
+\begin{align}
+    n &\leq c \label{eq:hcost} \\
+    c &\leq B \label{eq:hbudget} \\
+    s &\leq n \cdot d^{\,v} \label{eq:hcert}
+\end{align}
+We refer to \eqref{eq:hcost} as the \emph{cost bound}, \eqref{eq:hbudget} as the \emph{budget bound}, and \eqref{eq:hcert} as the \emph{certificate bound}.
+\end{definition}
+
+The goal is to derive the inequality $s \leq B \cdot d^{\,v}$ from these hypotheses.
+
+\section{Main Theorem \& Proof Sketch}
+
+\begin{theorem}[Certificate Budget Bound]
+\label{thm:main}
+For all $n, c, B, s, d, v \in \mathbb{N}$, if
+\begin{enumerate}
+    \item $n \leq c$,
+    \item $c \leq B$,
+    \item $s \leq n \cdot d^{\,v}$,
+\end{enumerate}
+then
+\[
+s \leq B \cdot d^{\,v}.
+\]
+\end{theorem}
+
+\begin{proof}[Proof Sketch]
+The proof proceeds in two simple steps:
+\begin{enumerate}
+    \item \textbf{Transitivity of bounds on $n$:} From $n \leq c$ and $c \leq B$, we obtain $n \leq B$ by transitivity of $\leq$ in $\mathbb{N}$.
+    \item \textbf{Monotonicity of multiplication:} Since $d^{\,v} \geq 0$, the inequality $n \leq B$ implies $n \cdot d^{\,v} \leq B \cdot d^{\,v}$ by the monotonicity of multiplication in $\mathbb{N}$ (i.e., if $a \leq b$ then $a \cdot k \leq b \cdot k$ for any $k \in \mathbb{N}$).
+    \item \textbf{Combining with certificate bound:} Finally, $s \leq n \cdot d^{\,v}$ and $n \cdot d^{\,v} \leq B \cdot d^{\,v}$ together yield $s \leq B \cdot d^{\,v}$ by transitivity.
+\end{enumerate}
+The entire argument is captured in the Lean 4 proof using the `omega` tactic for the first step and `Nat.mul_le_mul` for the second.
+\end{proof}
+
+\section{Formalization Architecture in Lean 4}
+
+The formalization is contained in a single file \texttt{Proof.lean} and consists of the following components:
+
+\subsection{Imports and Preliminaries}
+We import the core Lean library:
+\begin{lstlisting}
+import Lean
+\end{lstlisting}
+This provides access to the `Nat` type, arithmetic operations, and the `omega` tactic for linear arithmetic.
+
+\subsection{Theorem Statement}
+The theorem is stated with explicit quantifiers over all parameters:
+\begin{lstlisting}
+theorem certificate_budget_bound
+    (n c B s d v : Nat)
+    (hcost : n ≤ c)
+    (hbudget : c ≤ B)
+    (hcert : s ≤ n * d ^ v) :
+    s ≤ B * d ^ v :=
+\end{lstlisting}
+The hypotheses are named `hcost`, `hbudget`, and `hcert`, corresponding to \eqref{eq:hcost}--\eqref{eq:hcert}.
+
+\subsection{Proof Structure}
+The proof uses a `calc` block to chain the inequalities:
+\begin{lstlisting}
+  have hnb : n ≤ B := by omega
+  calc
+    s ≤ n * d ^ v := hcert
+    _ ≤ B * d ^ v := by
+      exact Nat.mul_le_mul hnb (by simp)
+\end{lstlisting}
+\begin{itemize}
+    \item The auxiliary lemma `hnb` is proved by `omega`, which automatically handles transitivity of $\leq$ for natural numbers.
+    \item The main calculation starts from $s$ and uses `hcert` to bound it by $n \cdot d^v$.
+    \item The second step applies `Nat.mul_le_mul` with the proof `hnb` for the left factor and a trivial reflexivity proof (`by simp`) for $d^v \leq d^v$.
+\end{itemize}
+
+\subsection{Tactic Usage}
+The proof employs:
+\begin{itemize}
+    \item `omega`: a complete decision procedure for Presburger arithmetic on natural numbers, used to deduce $n \leq B$ from $n \leq c$ and $c \leq B$.
+    \item `Nat.mul_le_mul`: the library lemma stating that $a \leq b$ and $c \leq d$ imply $a \cdot c \leq b \cdot d$.
+    \item `simp`: a simplification tactic used here to close the trivial goal $d^v \leq d^v$.
+\end{itemize}
+
+\section{Examples \& Limitations}
+
+\subsection{Concrete Example}
+Let $n = 3$, $c = 5$, $B = 10$, $s = 20$, $d = 2$, $v = 3$. Then:
+\begin{itemize}
+    \item $n \leq c$: $3 \leq 5$ (true),
+    \item $c \leq B$: $5 \leq 10$ (true),
+    \item $s \leq n \cdot d^v$: $20 \leq 3 \cdot 8 = 24$ (true).
+\end{itemize}
+The theorem guarantees $s \leq B \cdot d^v$, i.e., $20 \leq 10 \cdot 8 = 80$, which holds.
+
+\subsection{Limitations}
+The theorem is restricted to natural numbers and does not generalize to integers or real numbers without additional modifications. The exponent $d^v$ is treated as a monolithic term; no properties of exponentiation beyond its role as a multiplier are used. The proof relies on the linear arithmetic decision procedure `omega`, which is complete for Presburger arithmetic but does not handle non-linear constraints (though here exponentiation is a constant factor). Finally, the formalization assumes the standard Lean 4 environment and does not depend on external mathematical libraries.
+
+\section{Verification \& Reproducibility}
+
+The formalization is fully self-contained and verifiable using the Lean 4 toolchain. To reproduce the proof:
+
+\begin{enumerate}
+    \item Install Lean 4 following the official instructions at \url{https://lean-lang.org/}.
+    \item Create a new Lean project with `lake new budget_bound` and navigate to the project directory.
+    \item Replace the contents of `BudgetBound.lean` (or create `Proof.lean`) with the provided code.
+    \item Run `lake build` to compile the project.
+\end{enumerate}
+
+The compilation completes without errors, and the command `#print certificate_budget_bound` confirms the theorem statement and its proof. There are \textbf{zero `sorry`} statements in the code, indicating a complete and rigorous proof.
+
+\section*{Acknowledgments}
+The author thanks the Lean community for developing and maintaining the Lean 4 theorem prover and its associated tooling.
+
+\begin{thebibliography}{99}
+
+\bibitem{lean4}
+Leonardo de Moura, Sebastian Ullrich.
+\emph{The Lean 4 Theorem Prover and Programming Language}.
+In: Automated Deduction -- CADE 28, Springer, 2021.
+
+\bibitem{omega}
+William Pugh.
+\emph{The Omega Test: a fast and practical integer programming algorithm for dependence analysis}.
+In: Proceedings of the 1991 ACM/IEEE conference on Supercomputing, 1991.
+
+\bibitem{mathlib}
+The Mathlib Community.
+\emph{The Lean Mathematical Library}.
+In: Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs, 2020.
+
+\end{thebibliography}
+
+\end{document}
